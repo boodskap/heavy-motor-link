@@ -4,6 +4,10 @@ Asks a plant's own control to start or stop a heavy motor, by LoRa radio. The mo
 
 ![Cutaway of the unit on a wall above a plant's control cabinet with a PLC, relays and a horn](docs/images/cutaway.png)
 
+![Top and bottom of the circuit board](docs/images/pcb.png)
+
+![The board with the radio boards on it](docs/images/pcb_assembled.png)
+
 > [!IMPORTANT]
 > This is a first prototype. The unit's program and the example program for the PLC are tested on a computer, joined together, but nothing has been printed, wired or run on real boards, a real PLC or a real motor yet. Have someone qualified check the design, the circuit board, the wiring and the plant's program before you use it.
 
@@ -176,9 +180,7 @@ This table counts on a plant program that follows [the rules](plant/README.md#th
 
 ## Circuit board
 
-![Top and bottom of the circuit board](docs/images/pcb.png)
-
-![The board with the radio boards on it](docs/images/pcb_assembled.png)
+The pictures of the board are [at the top of this page](#heavy-motor-link).
 
 This product needs its circuit board. The permit circuit is too important for a perfboard version, so we don't give one.
 
