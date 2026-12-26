@@ -1,0 +1,506 @@
+{
+ "model": "model.json",
+ "out": "out",
+ "looks": {
+  "pack": "blue",
+  "cover": "blue",
+  "cell": "lipo",
+  "charger": "board",
+  "board": "pcb",
+  "panel_bar": "teal",
+  "supply_bar": "teal"
+ },
+ "cutaway": {
+  "cut": [
+   "lid",
+   "pack",
+   "case"
+  ],
+  "plane": {
+   "axis": "z",
+   "at": 20.6,
+   "remove": "+"
+  },
+  "turn": {
+   "z": 180,
+   "x": 90
+  },
+  "view": [
+   0.4,
+   -1,
+   0.35
+  ],
+  "scene": [
+   {
+    "name": "wall",
+    "box": [
+     350,
+     400,
+     6
+    ],
+    "at": [
+     0,
+     156,
+     -3.1
+    ],
+    "look": "wall"
+   },
+   {
+    "name": "cab_back",
+    "box": [
+     226,
+     146,
+     4
+    ],
+    "at": [
+     0,
+     265,
+     2
+    ],
+    "look": "grey"
+   },
+   {
+    "name": "cab_side0",
+    "box": [
+     4,
+     146,
+     44
+    ],
+    "at": [
+     -111.0,
+     265,
+     22.0
+    ],
+    "look": "grey"
+   },
+   {
+    "name": "cab_side1",
+    "box": [
+     4,
+     146,
+     44
+    ],
+    "at": [
+     111.0,
+     265,
+     22.0
+    ],
+    "look": "grey"
+   },
+   {
+    "name": "cab_end0",
+    "box": [
+     226,
+     4,
+     44
+    ],
+    "at": [
+     0,
+     194.0,
+     22.0
+    ],
+    "look": "grey"
+   },
+   {
+    "name": "cab_end1",
+    "box": [
+     226,
+     4,
+     44
+    ],
+    "at": [
+     0,
+     336.0,
+     22.0
+    ],
+    "look": "grey"
+   },
+   {
+    "name": "cable_a",
+    "cylinder": [
+     3.2,
+     102
+    ],
+    "axis": "y",
+    "at": [
+     -17.1,
+     163,
+     8
+    ],
+    "look": "dark"
+   },
+   {
+    "name": "cable_b",
+    "cylinder": [
+     3,
+     102
+    ],
+    "axis": "y",
+    "at": [
+     22,
+     163,
+     8
+    ],
+    "look": "black"
+   },
+   {
+    "name": "cable_c",
+    "cylinder": [
+     1.7,
+     102
+    ],
+    "axis": "y",
+    "at": [
+     2.4,
+     163,
+     8
+    ],
+    "look": "rubber"
+   },
+   {
+    "name": "rail1",
+    "box": [
+     190,
+     9,
+     4
+    ],
+    "at": [
+     0,
+     232,
+     6
+    ],
+    "look": "steel"
+   },
+   {
+    "name": "rail2",
+    "box": [
+     190,
+     9,
+     4
+    ],
+    "at": [
+     0,
+     298,
+     6
+    ],
+    "look": "steel"
+   },
+   {
+    "name": "relay0",
+    "box": [
+     13,
+     40,
+     30
+    ],
+    "at": [
+     -78,
+     232,
+     21
+    ],
+    "look": "orange",
+    "round": 1
+   },
+   {
+    "name": "relay1",
+    "box": [
+     13,
+     40,
+     30
+    ],
+    "at": [
+     -62,
+     232,
+     21
+    ],
+    "look": "orange",
+    "round": 1
+   },
+   {
+    "name": "relay2",
+    "box": [
+     13,
+     40,
+     30
+    ],
+    "at": [
+     -46,
+     232,
+     21
+    ],
+    "look": "white",
+    "round": 1
+   },
+   {
+    "name": "relay3",
+    "box": [
+     13,
+     40,
+     30
+    ],
+    "at": [
+     -30,
+     232,
+     21
+    ],
+    "look": "white",
+    "round": 1
+   },
+   {
+    "name": "relay4",
+    "box": [
+     13,
+     40,
+     30
+    ],
+    "at": [
+     -14,
+     232,
+     21
+    ],
+    "look": "white",
+    "round": 1
+   },
+   {
+    "name": "relay5",
+    "box": [
+     13,
+     40,
+     30
+    ],
+    "at": [
+     2,
+     232,
+     21
+    ],
+    "look": "white",
+    "round": 1
+   },
+   {
+    "name": "supply24",
+    "box": [
+     34,
+     44,
+     30
+    ],
+    "at": [
+     62,
+     232,
+     21
+    ],
+    "look": "cream",
+    "round": 1
+   },
+   {
+    "name": "plc",
+    "box": [
+     56,
+     48,
+     32
+    ],
+    "at": [
+     -58,
+     298,
+     22
+    ],
+    "look": "dark",
+    "round": 2
+   },
+   {
+    "name": "io0",
+    "box": [
+     20,
+     48,
+     30
+    ],
+    "at": [
+     -16,
+     298,
+     21
+    ],
+    "look": "white",
+    "round": 1
+   },
+   {
+    "name": "io1",
+    "box": [
+     20,
+     48,
+     30
+    ],
+    "at": [
+     6,
+     298,
+     21
+    ],
+    "look": "white",
+    "round": 1
+   },
+   {
+    "name": "io2",
+    "box": [
+     20,
+     48,
+     30
+    ],
+    "at": [
+     28,
+     298,
+     21
+    ],
+    "look": "white",
+    "round": 1
+   },
+   {
+    "name": "io3",
+    "box": [
+     20,
+     48,
+     30
+    ],
+    "at": [
+     50,
+     298,
+     21
+    ],
+    "look": "white",
+    "round": 1
+   },
+   {
+    "name": "horn",
+    "cylinder": [
+     15,
+     16
+    ],
+    "axis": "z",
+    "at": [
+     143,
+     215,
+     8
+    ],
+    "look": "red"
+   },
+   {
+    "name": "horn2",
+    "cylinder": [
+     10,
+     10
+    ],
+    "axis": "z",
+    "at": [
+     143,
+     215,
+     20
+    ],
+    "look": "red"
+   },
+   {
+    "name": "to_mcc",
+    "cylinder": [
+     7,
+     40
+    ],
+    "axis": "y",
+    "at": [
+     40,
+     354,
+     14
+    ],
+    "look": "black"
+   }
+  ],
+  "labels": {
+   "board": [
+    "Control board",
+    "takes the radio boards"
+   ],
+   "cell": [
+    "LiPo battery",
+    "only for the radio"
+   ],
+   "cable_a": [
+    "Panel cable",
+    "24 V only"
+   ],
+   "cable_c": [
+    "Current clamp's lead",
+    "apart from the others"
+   ],
+   "relay0": [
+    "Relays K1 and K2",
+    "bought, carry the request"
+   ],
+   "plc": [
+    "The plant's own PLC",
+    "it decides"
+   ],
+   "relay4": [
+    "Relays K3 to K6",
+    "bought, bring the answers"
+   ],
+   "supply24": [
+    "24 V supply",
+    "certified, isolated"
+   ],
+   "horn2": [
+    "Horn",
+    "sounds before each start"
+   ],
+   "to_mcc": [
+    "To the switchgear",
+    "the plant's own"
+   ]
+  }
+ },
+ "exploded": {
+  "rows": [
+   "lid",
+   "pack",
+   [
+    "charger",
+    "cell"
+   ],
+   "cover",
+   [
+    "panel_bar",
+    "supply_bar"
+   ],
+   "board",
+   "case"
+  ],
+  "labels": {
+   "lid": [
+    "Lid",
+    "printed"
+   ],
+   "pack": [
+    "Pack shell",
+    "printed, snaps out"
+   ],
+   "cell": [
+    "LiPo battery",
+    "103450, 1800 mAh",
+    "r"
+   ],
+   "charger": [
+    "Charger board",
+    "TP4056, USB-C"
+   ],
+   "cover": [
+    "Pack cover",
+    "printed, holds the contacts"
+   ],
+   "panel_bar": [
+    "Two cable bars",
+    "printed, grip the cables"
+   ],
+   "board": [
+    "Control board",
+    "XIAO nRF52840, Wio-SX1262"
+   ],
+   "case": [
+    "Case",
+    "printed, four wall screws"
+   ]
+  }
+ }
+}

@@ -1,0 +1,12 @@
+
+PROGRAM Main
+  VAR link : HeavyMotorLink; END_VAR
+  link();
+END_PROGRAM
+
+CONFIGURATION Config0
+  RESOURCE Res0 ON PLC
+    TASK Main0(INTERVAL := T#10ms, PRIORITY := 0);
+    PROGRAM Inst0 WITH Main0 : Main;
+  END_RESOURCE
+END_CONFIGURATION

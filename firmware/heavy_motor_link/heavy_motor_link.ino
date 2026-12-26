@@ -1,0 +1,232 @@
+// Asks a plant's own control (motor control centre, protection relay or PLC) to start or stop a heavy
+// motor, by order of the home receiver. The plant decides. This unit switches no motor.
+// Board: Seeed XIAO nRF52840 with a Wio-SX1262 radio, on the motor control unit's circuit board.
+//
+// Two bought relays carry the request to the plant's inputs:
+//   PERMIT  is held as long as the motor is asked to run. It holds only while this program runs.
+//   START   is on for a moment after it, to ask for one start.
+// What the plant has to do with them is in plant/README.md. Never wire them into the closing or
+// tripping circuit of a circuit breaker.
+//
+// The rules are in motor_logic.h, the connections in panel.h. Radio, settings and set-up over USB
+// are the same in all products: sensor_node.h and order_node.h.
+#include "order_node.h"
+
+#include "motor_logic.h"
+#include "panel.h"
+
+// Used by both the motor task and the radio code, always inside a critical section
+motor::Control control;
+motor::Inputs inputs;
+panel::Contacts contacts;
+bool contactsLost = true;   // no good answer from the port expander
+bool clampKnown = false, clampWrong = false;
+uint32_t milliamps = 0;
+uint32_t clampAmps = 0;     // amperes in the motor's cable for 1 V from the clamp, 0 without a clamp
+uint64_t motorNow = 0;      // milliseconds since the start, never wraps
+volatile uint32_t beats = 0;  // counts up while the motor task runs
+
+struct Lock {
+  Lock() { taskENTER_CRITICAL(); }
+  ~Lock() { taskEXIT_CRITICAL(); }
+};
+
+// The converter's 5 V, or a USB cable
+bool mainsOn() { return NRF_POWER->USBREGSTATUS & POWER_USBREGSTATUS_VBUSDETECT_Msk; }
+
+// ---------- The motor task ----------
+
+void motorTask(void*) {
+  static panel::Expander expander;
+  static panel::Clamp clamp;
+  panel::Contacts seen, before;
+  uint32_t lastTick = xTaskGetTickCount(), goodAt = lastTick;
+  uint64_t ticks = 0;
+  bool level = false, lost = true;
+  for (uint32_t turn = 0;; turn++) {
+    vTaskDelay(1);  // one tick is just under a millisecond
+    const uint32_t tick = xTaskGetTickCount();
+    ticks += static_cast<uint32_t>(tick - lastTick);
+    lastTick = tick;
+    const uint64_t now = ticks * 1000 / configTICK_RATE_HZ;
+
+    // The permit relay holds only while this pin keeps changing. If the program hangs, it lets go.
+    level = control.permit() && !level;
+    digitalWrite(panel::PIN_PERMIT, level ? HIGH : LOW);
+    clamp.sample();
+
+    if (turn % 10) continue;
+    panel::Contacts fresh;
+    if (expander.exchange(control.startPulse(now), control.permit(), fresh) && fresh.known) {
+      goodAt = tick;
+      // A contact bounces, so two readings in a row have to agree
+      if (fresh.remote == before.remote) seen.remote = fresh.remote;
+      if (fresh.runs == before.runs) seen.runs = fresh.runs;
+      if (fresh.healthy == before.healthy) seen.healthy = fresh.healthy;
+      if (fresh.supply == before.supply) seen.supply = fresh.supply;
+      before = fresh;
+      lost = false;
+    } else if (tick - goodAt > configTICK_RATE_HZ / 4) {
+      // Without its inputs the unit knows nothing, so nothing is allowed
+      seen = before = panel::Contacts();
+      lost = true;
+    }
+
+    Lock lock;
+    motorNow = now;
+    contacts = seen;
+    contactsLost = lost;
+    inputs.remote = seen.remote;
+    inputs.contact = seen.runs;
+    inputs.tripped = !seen.healthy;
+    // "Ready to start" counts only before a start. Many plants take it away once the motor runs
+    inputs.supplyOk = seen.supply || seen.runs || control.permit();
+    inputs.power = !lost && mainsOn();
+    clampKnown = clampAmps && clamp.plausible();
+    clampWrong = clampAmps && clamp.ready() && !clamp.plausible();
+    milliamps = clamp.milliamps() * clampAmps;  // it counts in millivolts
+    inputs.currentKnown = clampKnown;
+    inputs.currentMa = milliamps;
+    control.step(inputs, now);
+    beats++;
+  }
+}
+
+// ---------- What the shared code asks for ----------
+
+void takeMotorSettings() {
+  motor::Settings s;
+  s.restS = setting(sensorlink::kRestS);
+  s.mostStarts = setting(sensorlink::kMostStarts);
+  s.linkLossMin = setting(sensorlink::kLinkLossMin);
+  s.proofS = setting(sensorlink::kProofS);
+  // How long it runs and at what load is the plant's business
+  s.longestRunMin = UINT32_MAX;
+  // A plant may slow the motor down before it opens the contactor or breaker
+  s.releaseMs = s.proofS * 1000;
+  const uint32_t amps = setting(sensorlink::kMotorMa) > 0 ? setting(sensorlink::kClampAmps) : 0;
+  s.flowMa = amps * 1000 / 30;
+  s.resetThere = RESET_AT_MOTOR;
+  Lock lock;
+  control.settings = s;
+  clampAmps = amps;
+}
+
+sensorlink::Why whyFor(motor::Reason r) {
+  switch (r) {
+    case motor::Reason::kNone: return sensorlink::kNoReason;
+    case motor::Reason::kNotRemote: return sensorlink::kNotOnRemote;
+    case motor::Reason::kTripped: return sensorlink::kIsTripped;
+    case motor::Reason::kSupply: return sensorlink::kPlantSaysNo;
+    case motor::Reason::kResting: return sensorlink::kResting;
+    case motor::Reason::kTooManyStarts: return sensorlink::kTooManyStarts;
+    case motor::Reason::kStillRunning: return sensorlink::kStillStopping;
+    case motor::Reason::kResetThere: return sensorlink::kStoppedHere;
+    default: return sensorlink::kUnitFault;
+  }
+}
+
+uint8_t lastWhy = sensorlink::kNoReason;
+
+void obeyOrder(const sensorlink::UnitOrder& order, sensorlink::UnitReply& reply) {
+  const bool start = order.action == sensorlink::kStart;
+  Lock lock;
+  if (start && contactsLost) {
+    reply.why = lastWhy = sensorlink::kUnitFault;
+    return;  // kOrderRefused is filled in already
+  }
+  if (start && control.permit()) {
+    reply.why = sensorlink::kAlreadyRunning;
+    return;
+  }
+  if (!control.order(start, inputs, motorNow)) {
+    reply.why = lastWhy = whyFor(control.refused());
+    reply.waitS = control.restLeftS(motorNow);
+    return;
+  }
+  if (start) lastWhy = sensorlink::kNoReason;
+  reply.result = sensorlink::kOrderTaken;
+  reply.why = sensorlink::kNoReason;
+}
+
+uint8_t unitState() {
+  Lock lock;
+  return (control.running() ? sensorlink::kStateRunning : 0) | (inputs.remote ? sensorlink::kStateRemote : 0) |
+         (!contactsLost && inputs.remote && inputs.tripped ? sensorlink::kStateTripped : 0);
+}
+
+// What the receiver should hear about at once
+uint32_t picture() {
+  Lock lock;
+  return control.running() | inputs.remote << 1 | inputs.tripped << 2 | control.notObeyed() << 4 |
+         contactsLost << 6 |
+         control.waitsForReset() << 7;
+}
+uint32_t told = 0;
+bool toldMains = false;
+
+// The motor task has to count up. If it stands still, the permit has dropped already: start again.
+void lookAfterMotorTask() {
+  static uint32_t lastBeats = 0, changedAt = millis();
+  if (beats != lastBeats) {
+    lastBeats = beats;
+    changedAt = millis();
+  } else if (millis() - changedAt > 3000) {
+    NVIC_SystemReset();
+  }
+}
+
+void measure(sensorlink::Report& report, float) {
+  takeMotorSettings();
+  told = picture();
+  toldMains = mainsOn();
+  Lock lock;
+  auto& v = report.values;
+  const bool known = !contactsLost;
+  if (known) {
+    // Without its 24 V the unit sees every contact as open, and with the contacts' own 24 V wire off too.
+    // The motor may run all the same, so then nothing is said about it
+    const bool sees = contacts.remote || contacts.runs || contacts.healthy || contacts.supply;
+    if ((toldMains && sees) || control.running()) v.add(sensorlink::kRunning, control.running());
+    if (toldMains) v.add(sensorlink::kRemoteAllowed, inputs.remote);
+    // Without its 24 V the contacts say nothing about the plant's protection
+    v.add(sensorlink::kTripped, toldMains && inputs.tripped);
+  }
+  v.add(sensorlink::kNotObeyed, control.notObeyed());
+  v.add(sensorlink::kSensorFault, !known || clampWrong);
+  v.add(sensorlink::kMainsOn, toldMains);
+  if (clampKnown) v.add(sensorlink::kCurrent, milliamps);
+  v.add(sensorlink::kRunTime, control.runMinutes(motorNow));
+  v.add(sensorlink::kStarts24h, control.starts24h(motorNow));
+  v.add(sensorlink::kRefusedWhy, control.waitsForReset() ? uint8_t(sensorlink::kStoppedHere) : lastWhy);
+}
+
+bool reportNow() {
+  lookAfterMotorTask();
+  return picture() != told || mainsOn() != toldMains;
+}
+
+void reported(bool delivered) {
+  // New settings came with the answer
+  takeMotorSettings();
+  if (!delivered) return;
+  Lock lock;
+  control.heard(motorNow);
+}
+
+void prepareSensor() {
+  // First of all: no permit
+  pinMode(panel::PIN_PERMIT, OUTPUT);
+  digitalWrite(panel::PIN_PERMIT, LOW);
+  pinMode(panel::PIN_EXPANDER, OUTPUT);
+  digitalWrite(panel::PIN_EXPANDER, HIGH);
+}
+
+void setup() {
+  beginNode();
+  takeMotorSettings();
+  control.begin(0);
+  xTaskCreate(motorTask, "motor", 512, nullptr, TASK_PRIO_HIGH, nullptr);
+}
+
+void loop() { runNode(); }
