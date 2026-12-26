@@ -23,7 +23,7 @@ struct Plant {
   // What can go wrong between the two
   bool k1Stuck = false, k1Dead = false, k2Stuck = false, k1WireOff = false, unitDead = false, plcStopped = false;
   bool breakerStuck = false, breakerDead = false, chosen = true, ready = true, protection = true, chain = true, release = false;
-  bool readyDropsWhenStarted = true, byOthers = false, receiver = true;
+  bool readyDropsWhenStarted = true, byOthers = false, receiver = true, inputsDead = false, auxOpen = false, bounce = false;
   uint64_t breakerDelay = 200, plcScan = 10;
   bool k1 = false, k2 = false, breaker = false, wasRun = false, horn = false;
   uint64_t runSince = 0, k1Since = 0;
@@ -59,8 +59,9 @@ struct Plant {
       PLC(READYTOSTART) = ready && !(readyDropsWhenStarted && PLC(RUN));
       PLC(PROTECTIONOK) = protection;
       PLC(STOPCHAINOK) = chain;
-      PLC(RUNNING) = breaker;
+      PLC(RUNNING) = breaker && !auxOpen && !bounce;
       PLC(RELEASE) = release;
+      if (inputsDead) PLC(RUNPERMIT) = PLC(NOPERMIT) = PLC(STARTREQUEST) = PLC(LINKCHOSEN) = PLC(READYTOSTART) = PLC(PROTECTIONOK) = PLC(STOPCHAINOK) = PLC(RUNNING) = PLC(RELEASE) = false;
       RES0_run__(0);
     }
     const bool run = !plcStopped && PLC(RUN) && protection && chain;  // both also act without the program
@@ -70,11 +71,12 @@ struct Plant {
     horn = !plcStopped && PLC(HORN);
     const bool wanted = run ? t - runSince >= breakerDelay && !breakerDead : false;
     const bool next = breakerStuck ? breaker || wanted : wanted || (byOthers && protection && chain);
+    if (next && !breaker && !byOthers) CHECK(horn);  // it sounds until the motor is on
     if (next && !breaker) byOthers ? others++ : starts++;
     breaker = next;
     in.remote = !plcStopped && PLC(TOREMOTE);
     in.tripped = plcStopped || !PLC(TOHEALTHY);
-    in.contact = breaker;
+    in.contact = breaker && !auxOpen;
     in.supplyOk = (!plcStopped && PLC(TOREADY)) || breaker || unit.permit();
     if (!unitDead) unit.step(in, t);
     // Never without its warning, and never without the request
@@ -86,11 +88,12 @@ struct Plant {
   // The PLC restarts. With its memory, or without
   void restart(uint64_t outage, bool keep) {
     const bool released = PLC(RELEASED), ours = PLC(OURS);
+    const int seen = PLC(SEEN);
     plcStopped = true;
     run(outage);
     memset(&INST0, 0, sizeof(INST0));
     RES0_init__();
-    if (keep) { PLC(RELEASED) = released; PLC(OURS) = ours; }
+    if (keep) { PLC(RELEASED) = released; PLC(OURS) = ours; PLC(SEEN) = seen; }
     plcStopped = false;
   }
   void press() { release = true; run(200); release = false; run(3500); }
@@ -168,6 +171,30 @@ int main() {
   { Plant p; p.started(); p.receiver = false; p.run(14 * 60000); CHECK(p.breaker); p.run(2 * 60000); CHECK(!p.breaker); p.receiver = true; p.run(100000); CHECK(p.starts == 1); CHECK(!PLC(LOCKED)); }
   // The plant releases while something needed for a start is missing: the unit's own lock goes all the same
   { Plant p; p.started(); p.chain = false; p.run(500); p.chain = true; p.run(3000); CHECK(p.unit.waitsForReset()); p.ready = false; p.press(); CHECK(!p.unit.waitsForReset()); CHECK(!p.ask()); CHECK(p.unit.refused() == motor::Reason::kSupply); }
+  // The breaker is stuck, and the inputs say nothing for a while: in the first round after a restart, for half a
+  // second, for five, or at the auxiliary contact alone. The alarm stays
+  for (int k = 0; k < 4; k++) { Plant p; p.started(); p.breakerStuck = true;
+    if (k == 0) { p.inputsDead = true; p.restart(5000, true); p.run(10); p.inputsDead = false; }
+    if (k == 1 || k == 2) { p.inputsDead = true; p.run(k == 1 ? 500 : 5000); p.inputsDead = false; }
+    if (k == 3) { p.chosen = false; p.run(1000); p.auxOpen = true; p.run(10); p.auxOpen = false; }
+    p.run(300000); CHECK(p.breaker); CHECK(PLC(FAULT) == 5); CHECK(PLC(LOCKED)); CHECK(p.unit.notObeyed()); }
+  // The breaker closed by itself, and the PLC restarts: still an alarm at both places
+  { Plant p; p.byOthers = true; p.run(60000); CHECK(PLC(FAULT) == 4); CHECK(p.unit.notObeyed()); p.restart(3000, true); p.run(100000); CHECK(PLC(FAULT) == 5); CHECK(p.unit.notObeyed()); }
+  // A taped release button, and the inputs lose their voltage for a moment
+  for (int ms : {10, 200, 5000}) { Plant p; p.release = true; p.run(1000); p.chain = false; p.run(1000); p.chain = true; p.run(1000); CHECK(PLC(LOCKED)); p.inputsDead = true; p.run(ms); p.inputsDead = false; p.run(70000);
+    CHECK(PLC(LOCKED)); CHECK(!p.ask()); p.release = false; p.run(2000); p.press(); CHECK(!PLC(LOCKED)); }
+  // The auxiliary contact bounces at the PLC's input when it closes: no fault
+  { Plant p; CHECK(p.ask()); while (!p.breaker) p.step(); p.run(20); p.bounce = true; p.run(10); p.bounce = false; p.run(5000); CHECK(PLC(FAULT) == 0); CHECK(PLC(RUN)); }
+  // A slow breaker: the horn sounds until it closes
+  { Plant p; p.breakerDelay = 18000; CHECK(p.ask()); p.run(27000); CHECK(p.horn); CHECK(!p.breaker); p.run(2000); CHECK(p.breaker); CHECK(!p.horn); }
+  // The first fault stays until the release, a worse one replaces it, and a restart forgets neither
+  { Plant p; p.started(); p.breakerStuck = true; p.stop(); p.run(40000); p.breakerStuck = false; p.run(2000); p.k2Stuck = true; p.run(2000); CHECK(PLC(FAULT) == 5); p.restart(1000, true); p.run(1000); CHECK(PLC(FAULT) == 5);
+    p.k2Stuck = false; p.run(1000); p.press(); CHECK(PLC(FAULT) == 0); }
+  // Whose motor it is
+  { Plant p; CHECK(PLC(TAKEN)); p.chosen = false; p.run(100); CHECK(!PLC(TAKEN)); p.byOthers = true; p.run(1000); p.chosen = true; p.run(1000); CHECK(!PLC(TAKEN)); CHECK(PLC(FAULT) == 0);
+    p.byOthers = false; p.run(1000); CHECK(PLC(TAKEN)); }
+  // The plant's own starts don't use up the unit's
+  { Plant p; p.unit.settings.mostStarts = 2; p.unit.settings.countOthers = false; p.chosen = false; for (int i = 0; i < 5; i++) { p.byOthers = true; p.run(1000); p.byOthers = false; p.run(1000); } p.chosen = true; p.run(61000); CHECK(p.ask()); }
   printf("%d checks of the plant's program, %d failed\n", done, bad);
   return bad != 0;
 }

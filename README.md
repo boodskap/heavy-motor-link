@@ -25,7 +25,7 @@ If the motor has just a contactor and two push buttons, use the [starter add-on]
 
 - **Asks for a start or a stop from the [LoRa Receiver's](https://github.com/boodskap/lora-receiver) web page** on your Wi-Fi. The [wireless button](https://github.com/boodskap/motor-button) works too.
 - **From anywhere through [Boodskap](https://boodskap.io)**, an IoT platform, if you [switch that on](https://github.com/boodskap/lora-receiver#from-boodskap-from-anywhere) for this motor. It is off at first. Orders over LoRaWAN are not possible yet.
-- **Leaves the decision to the plant.** The plant hands the motor to the link, says when it is ready, and refuses when it is not. The page then shows "The plant's own control does not allow it".
+- **Leaves the decision to the plant.** The plant hands the motor to the link, says when it is ready, and refuses when it is not. The page then shows "The plant's own control does not allow it". (Where it says "turn its selector away from Remote and back", that is the plant's release button here.)
 - **Comes with an example program for the PLC,** in [structured text](plant/heavy_motor_link.st): horn before the start, one start for each request, stuck relays found, a release button after every trip.
 - **Tells the truth about the motor.** "Running" comes from the contactor's or breaker's own contact, and from a clamp on the motor's current transformer.
 - **Fails towards off.** The request to run has to be held all the time. If the program hangs, the supply goes or a wire breaks, it ends.
@@ -165,9 +165,9 @@ This table counts on a plant program that follows [the rules](plant/README.md#th
 | **K1 sticks closed** | **A stop by radio does nothing,** and neither does the 15 minute limit. The unit reports `not_obeyed`. The plant's own stop works, and no new start is possible |
 | K3 sticks closed | The plant ignores requests while it runs the motor itself, and then the unit reports `not_obeyed`. The plant's release no longer reaches the unit |
 | The 24 V wire to all of the unit's contacts is loose | The unit ends its request and locks nothing and releases nothing. `tripped` is 1, `remote_allowed` is 0, and `running` is missing, unless the clamp sees current |
-| **Only the wire at R is loose** | The request ends too. But the unit takes that for the plant's release, so after a second its own lock is gone. The plant's lock stays |
+| **Only the wire at R is loose** | The request ends too. But when the plant is ready, the unit takes that for a release, and after a second its own lock is gone. The plant's lock stays |
 | **An output or the program of the controller is faulty** | **The unit can't help.** The plant's emergency stop, protection and isolator have to work without the controller |
-| **The contactor or breaker itself sticks** | **Only the plant's isolator or the breaker upstream stops the motor.** The unit reports `not_obeyed` if the auxiliary contact tells the truth, or if a clamp is fitted |
+| **The contactor or breaker itself sticks** | **Only the plant's isolator or the breaker upstream stops the motor.** The unit reports `not_obeyed` if the auxiliary contact tells the truth, or if a clamp is fitted. A PLC that has lost its retained memory opens R, and then there is no such report |
 | The wire at M breaks, or K4 fails | If the link runs the motor, the unit ends its request. **If the plant runs it, the unit reports it as off.** With a clamp it notices the current |
 | The auxiliary contact itself fails, without a clamp | A start is broken off after the plant's time to start. Until then, and if the contactor then sticks, the motor runs and is reported as off. **So fit the clamp, and give the plant's program the motor's current too, if it has it** |
 | The motor's current is far above the clamp's range, as during a start | `current` shows too little, but `running` still notices it |
@@ -237,7 +237,7 @@ Finish all the soldering before the LiPo cell goes in.
 | After a minute, open V and press Start | refuse, "The plant's own control does not allow it". Close V: nothing happens |
 | Press Start | pull K1, then K2 for under a second. If you don't close M within 10 seconds, K1 lets go, the page shows `not_obeyed`, and it refuses a new start until you have opened R for 2 seconds, with T and V closed |
 | Start again after the rest, and close M | keep K1 and report `running` |
-| Open V while it runs | go on as before |
+| Open V while it runs | go on as before. **Close V again** |
 | Press Stop, but leave M closed for 15 seconds. Then open it | drop K1 at once, show `not_obeyed` after 10 seconds, and refuse a start after the rest until you have opened R for 2 seconds |
 | While it runs, open R | drop K1 and stay off when you close it again |
 | While it runs, open M and leave it open (stopped by the plant) | drop K1, and refuse a start until you have opened R for 2 seconds |
@@ -274,8 +274,8 @@ Finish all the soldering before the LiPo cell goes in.
 | Name | First value | Meaning |
 |---|---|---|
 | `period_s` | 60 | Time between reports. A change is told at once |
-| `rest_s` | 1800 | Least rest between a stop and the next request, in seconds, up to 2 hours. It also runs after the unit itself starts. The motor's maker says how long. The plant's protection has to know it too |
-| `most_starts` | 4 | Most starts in 24 hours |
+| `rest_s` | 1800 | Least rest between a stop and the next request, in seconds, up to 2 hours. It also runs after the unit itself starts. The motor's maker says how long. The plant's protection has to know it too. Below 5 it counts as 5 |
+| `most_starts` | 4 | Most starts by radio in 24 hours. The plant's own don't count here |
 | `link_loss_min` | 15 | Ends the request after this many minutes without the receiver. It has to be at least 3 times `period_s`, or the request ends by itself. 0 never does: then a motor that was started by radio can't be stopped by radio while the link is down |
 | `proof_s` | 45 | The contactor or breaker has to follow within this time, the horn included. At most 120 |
 | `motor_ma` | 0 | The current on the motor's plate, in mA. **0 means that no clamp is fitted,** and then no current is reported |
@@ -292,6 +292,8 @@ Finish all the soldering before the LiPo cell goes in.
 
 Below about a thirtieth of `clamp_amps`, a current doesn't count as "running": 50 A with a 300/1 A transformer. That has to be well below what the motor takes without load, or a stuck contactor can be missed.
 
+The highest value is 5000. For a bigger transformer, such as 1200/1 A, lead its insulated wire through the clamp twice if it has enough slack, and enter half: 3000. If it has not, leave the clamp away. Never open the circuit for it.
+
 > [!CAUTION]
 > **Orders from Boodskap and automatic rules ask for a start while nobody is looking.** Leave both off unless the plant's horn, guards and interlocks are proved. Anybody who can use your Board can ask for a start, so be careful whom you invite. The stop on a Board works only if you allowed it, and only while the internet does.
 
@@ -305,7 +307,7 @@ Below about a thirtieth of `clamp_amps`, a current doesn't count as "running": 5
 | `not_obeyed` | the motor did not start or stop as asked. It stays on until somebody has released it at the plant, or, after a start that failed, until the next start that is accepted. **Send somebody** |
 | `refused` | why the last start was refused, as a [number](https://github.com/boodskap/lora-receiver/blob/main/protocol/PROTOCOL.md#orders-to-motor-units) |
 | `sensor_fault` | the unit can't read its inputs, or the clamp's wire is broken although `motor_ma` is set |
-| `current`, `run_time`, `starts_24h` | amperes in the motor's cable, minutes of this or the last run, starts in the last 24 hours |
+| `current`, `run_time`, `starts_24h` | amperes in the motor's cable, minutes of this or the last run, starts by radio in the last 24 hours |
 | `mains_on` | the unit's 24 V supply is there |
 
 **`running` = 0 does not mean that the motor is safe to touch.**

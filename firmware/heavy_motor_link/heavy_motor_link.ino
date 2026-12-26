@@ -99,10 +99,14 @@ void motorTask(void*) {
 
 void takeMotorSettings() {
   motor::Settings s;
-  s.restS = setting(sensorlink::kRestS);
+  // Below 5 s the plant might not see that the request was gone in between
+  const int32_t rest = setting(sensorlink::kRestS);
+  s.restS = rest < 5 ? 5 : rest;
   s.mostStarts = setting(sensorlink::kMostStarts);
   s.linkLossMin = setting(sensorlink::kLinkLossMin);
   s.proofS = setting(sensorlink::kProofS);
+  // The plant's own starts are the plant's business, and a loose wire at M looks like many of them
+  s.countOthers = false;
   // How long it runs and at what load is the plant's business
   s.longestRunMin = UINT32_MAX;
   // A plant may slow the motor down before it opens the contactor or breaker

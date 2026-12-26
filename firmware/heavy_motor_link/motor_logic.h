@@ -44,6 +44,7 @@ struct Settings {
   uint32_t startPulseMs = 800;
   uint32_t releaseMs = 2000;   // a healthy starter lets go within this time after the permit
   uint32_t flowMa = 1000;      // more than this means that the motor has power, whatever the contact says
+  bool countOthers = true;     // starts at the motor itself count among the most starts too
   bool resetThere = true;      // after the red button or a trip, only the selector at the motor allows a new start
 };
 
@@ -132,7 +133,7 @@ class Control {
         runsOn_ = overFlow(in);
       }
       // Started at the starter itself, with the selector on Local
-      if (contact_ && !permit()) count(now);
+      if (contact_ && !permit() && settings.countOthers) count(now);
     }
 
     if (in.contact || !overFlow(in)) runsOn_ = false;

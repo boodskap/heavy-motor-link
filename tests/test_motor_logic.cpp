@@ -129,6 +129,10 @@ int main() {
     r.in.remote = false; r.in.contact = true; r.run(1000); CHECK(!r.c.notObeyed()); r.in.contact = false; r.run(1000); r.in.remote = true; r.run(2000);
     CHECK(r.start()); r.run(2000); r.stop(); r.run(3000); CHECK(!r.start()); CHECK(r.c.refused() == Reason::kTooManyStarts);
     r.run(24ull * 3600000); CHECK(r.start()); }
+  // The same, where starts at the motor itself are not ours to count
+  { Rig r; r.c.settings.mostStarts = 1; r.c.settings.countOthers = false; r.ready(); r.in.remote = false;
+    for (int i = 0; i < 5; ++i) { r.in.contact = true; r.run(1000); r.in.contact = false; r.run(1000); }
+    CHECK(r.c.starts24h(r.t) == 0); r.in.remote = true; r.ready(); CHECK(r.start()); CHECK(r.c.starts24h(r.t) == 1); }
   printf("%d checks, %d failed\n", done, bad);
   return bad != 0;
 }
