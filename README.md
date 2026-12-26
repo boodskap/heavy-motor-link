@@ -227,13 +227,13 @@ Finish all the soldering before the LiPo cell goes in.
 
 ## Testing it on the table
 
-**Do this before the plant's engineer comes.** You need the 24 V supply, two 24 V relays as K1 and K2, and four switches from 24 to R, M, T and V. No mains. Set `rest_s` to 60, `proof_s` to 10 and `most_starts` to 50 for these tests, and put your own values back afterwards. Wait for the rest before each start.
+**Do this before the plant's engineer comes.** You need the 24 V supply, two 24 V relays as K1 and K2, and four switches from 24 to R, M, T and V. Feed all four switches by **one** wire from 24, because one test takes it out. No mains. Set `rest_s` to 60, `proof_s` to 10 and `most_starts` to 50 for these tests, and put your own values back afterwards. Wait for the rest before each start.
 
 **Whenever K1 lets go, open M within 10 seconds,** as a contactor would, unless the table says otherwise.
 
 | Do this | It should |
 |---|---|
-| Close R, T and V, open M, and press Start on the page | refuse: the motor has to rest for a minute after the unit starts |
+| Close R, T and V, and open M. Press the XIAO's reset button, wait until the page hears the unit, and press Start within the first minute | refuse: the motor has to rest for a minute after the unit starts |
 | After a minute, open V and press Start | refuse, "The plant's own control does not allow it". Close V: nothing happens |
 | Press Start | pull K1, then K2 for under a second. If you don't close M within 10 seconds, K1 lets go, the page shows `not_obeyed`, and it refuses a new start until you have opened R for 2 seconds, with T and V closed |
 | Start again after the rest, and close M | keep K1 and report `running` |
@@ -242,7 +242,7 @@ Finish all the soldering before the LiPo cell goes in.
 | While it runs, open R | drop K1 and stay off when you close it again |
 | While it runs, open M and leave it open (stopped by the plant) | drop K1, and refuse a start until you have opened R for 2 seconds |
 | While it runs, open T (a trip), and then M | drop K1, and refuse a start until you have closed T again and then opened R for 2 seconds |
-| Lock it like that again. Then open R, M, T and V together for 5 seconds (a loose 24 V wire), and close all but M again | leave `running` out of the report meanwhile, and still refuse a start until you have opened R alone for 2 seconds |
+| Lock it like that again. With M open, take out the one wire that feeds the four switches for 5 seconds, and put it back (a loose 24 V wire) | leave `running` out of the report meanwhile, and still refuse a start until you have opened R alone for 2 seconds |
 | While it runs, pull the 24 V | drop K1, and report `mains_on` = 0 from the battery |
 | While it runs, switch the receiver off | drop K1 after 15 minutes. Set `link_loss_min` to 3 for this test, and back again |
 | While it runs, press the XIAO's reset button | drop K1 within about a second, and stay off |
