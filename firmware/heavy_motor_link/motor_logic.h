@@ -44,8 +44,8 @@ struct Settings {
   uint32_t startPulseMs = 800;
   uint32_t releaseMs = 2000;   // a healthy starter lets go within this time after the permit
   uint32_t flowMa = 1000;      // more than this means that the motor has power, whatever the contact says
-  bool countOthers = true;     // starts at the motor itself count among the most starts too
   bool resetThere = true;      // after the red button or a trip, only the selector at the motor allows a new start
+  bool countOthers = true;     // starts at the starter itself count for mostStarts too
 };
 
 struct Inputs {
@@ -133,7 +133,12 @@ class Control {
         runsOn_ = overFlow(in);
       }
       // Started at the starter itself, with the selector on Local
-      if (contact_ && !permit() && settings.countOthers) count(now);
+      othersFrom_ = contact_ && !permit() && settings.countOthers ? now : kNever;
+    }
+    // A loose wire that blinks is no start
+    if (othersFrom_ != kNever && now - othersFrom_ >= kStartMs) {
+      othersFrom_ = kNever;
+      count(now);
     }
 
     if (in.contact || !overFlow(in)) runsOn_ = false;
@@ -200,6 +205,7 @@ class Control {
   static constexpr uint64_t kFlowMs = 3000;
   static constexpr uint64_t kHoldMs = 2000;        // a 24 V supply is empty well before this
   static constexpr uint64_t kAwayMs = 1000;
+  static constexpr uint64_t kStartMs = 2000;       // a contact closed for less is not counted as a start
 
   uint64_t proofMs() const { return uint64_t(settings.proofS) * 1000; }
 
@@ -312,7 +318,7 @@ class Control {
   uint64_t flowFrom_ = kNever, holdFrom_ = 0, awayFrom_ = kNever;
   bool contact_ = false, dry_ = false, failedStart_ = false, wontStop_ = false;
   uint64_t since_ = 0, stoppedAt_ = 0, heardAt_ = 0, lowSince_ = kNever, wrongSince_ = kNever;
-  uint64_t ranFrom_ = 0, lastRun_ = 0;
+  uint64_t ranFrom_ = 0, lastRun_ = 0, othersFrom_ = kNever;
   uint64_t hour_ = 0;
   uint16_t perHour_[24] = {};
 };
