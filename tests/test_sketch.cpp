@@ -19,7 +19,7 @@ static int bad = 0, done = 0;
 // ---------- The plant: closes its contactor on a request, opens it when the request is gone ----------
 struct Plant {
   bool remote = true, healthy = true, ready = true, welded = false, stopButton = false, on = false;
-  bool readyOnlyAtRest = true, radioBusy = false, wireOff = false, clampOff = false, wireLoose = false, receiver = true;
+  bool readyOnlyAtRest = true, radioBusy = false, wireOff = false, bridgedV = false, clampOff = false, wireLoose = false, receiver = true;
   uint32_t slowMs = 0;  // how long it takes to open the contactor after the request is gone
   double volts = 0.8;   // of the clamp while the motor runs: 160 A with 200 A for 1 V
   double charge = 0;    // of the capacitor behind the permit pin, 0 to 1
@@ -69,7 +69,8 @@ void vTaskDelay(uint32_t ticks) {
     if (!p.welded && (!p.healthy || p.stopButton || (p.remote && !permit && fakeTicks - p.goneAt >= p.slowMs))) p.on = false;
     fakeLevel[D4] = p.radioBusy && fakeTicks % 7 ? LOW : HIGH;
     expanderChip.reg[0x13] = uint8_t(~((p.remote ? 1 : 0) | (p.on ? 2 : 0) | (p.healthy ? 4 : 0) | (p.ready && !(p.readyOnlyAtRest && p.on) ? 8 : 0)));
-    if (p.wireOff) expanderChip.reg[0x13] = 0xFF;  // the 24 V wire to the contacts is loose
+    // The 24 V wire to the contacts is loose. A bridge at the unit's own terminals, from 24 to V, still reads closed
+    if (p.wireOff) expanderChip.reg[0x13] = p.bridgedV ? uint8_t(~8) : 0xFF;
   }
   const uint32_t ms = uint64_t(fakeTicks - begunAt) * 1000 / 1024;
   if (p.receiver && ms % 60000 == 0) reported(true);
@@ -166,7 +167,8 @@ int main() {
         {9000, [] { CHECK(value(kRunning) == -999); CHECK(value(kRemoteAllowed) == -999); CHECK(value(kMainsOn) == 0); fakePower.USBREGSTATUS = 1; p = Plant(); }}, {9100, [] {}}});
 
   // The 24 V wire to the contacts is loose. That is nobody who released it, and says nothing about the motor
-  play({{61000, [] { ask(kStart); }}, {63000, [] { CHECK(p.on); p.stopButton = true; }}, {64000, [] { p.stopButton = false; }}, {130000, [] { CHECK(ask(kStart).why == kStoppedHere); p.wireOff = true; }},
+  for (int bridge = 0; bridge < 2; bridge++)
+    play({{61000, [] { ask(kStart); }}, {63000, [] { CHECK(p.on); p.stopButton = true; }}, {64000, [] { p.stopButton = false; }}, {130000, [bridge] { CHECK(ask(kStart).why == kStoppedHere); p.bridgedV = bridge; p.wireOff = true; }},
         {140000, [] { CHECK(value(kRunning) == -999); CHECK(value(kNotObeyed) == 0); p.wireOff = false; }}, {142000, [] { CHECK(!p.on); CHECK(ask(kStart).why == kStoppedHere); p.remote = false; }}, {144000, [] { p.remote = true; }},
         {145000, [] { CHECK(ask(kStart).result == kOrderTaken); }}, {147000, [] { CHECK(p.on); p = Plant(); }}, {147100, [] {}}});
   // The unit restarts while the motor runs. The plant stops it with the request: no false alarm

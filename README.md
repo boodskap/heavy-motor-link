@@ -299,7 +299,7 @@ Below about a thirtieth of `clamp_amps`, a current doesn't count as "running": 5
 
 | Name | Meaning |
 |---|---|
-| `running` | the contactor or breaker is closed, or the clamp sees current although the contact says off. After a stop it turns to 0 only when that current is gone too. **Missing while `mains_on` is 0**, because the unit can't see the contacts without its 24 V, and while all four contacts read open |
+| `running` | the contactor or breaker is closed, or the clamp sees current although the contact says off. After a stop it turns to 0 only when that current is gone too. **Missing while `mains_on` is 0**, because the unit can't see the contacts without its 24 V, and while R, M and T all read open |
 | `remote_allowed` | the plant has chosen the radio link |
 | `tripped` | the protection has tripped, a stop button is latched, or the controller has stopped |
 | `not_obeyed` | the motor did not start or stop as asked. It stays on until somebody has released it at the plant, or, after a start that failed, until the next start that is accepted. **Send somebody** |
