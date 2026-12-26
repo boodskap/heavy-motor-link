@@ -80,7 +80,7 @@ About **₹5,000** for the unit and **₹5,000 to ₹6,000** for relays, supply 
 | K2, start request | the same, one pole is enough | 500 (est.) |
 | K3, K5, K6: link chosen, healthy, ready | coil for the controller's outputs, reinforced insulation, one pole that switches 24 V DC at 5 mA well (gold-plated or bifurcated contacts) | 3 × 400 (est.) |
 | K4, running | the same, with a coil for the voltage at the contactor's or breaker's auxiliary contact | 400 (est.) |
-| 24 V DC supply for the unit | certified, isolated output (SELV), DIN rail, **0.3 to 1 A**, such as Mean Well HDR-15-24 ([DigiKey India](https://www.digikey.in/en/products/filter/industrial-din-rail-power-supplies/1064), ₹1,110 before tax), with its own small breaker. A supply of its own: not the one that feeds the controller's inputs | 1,310 |
+| 24 V DC supply for the unit | certified, isolated output (SELV), DIN rail, **0.3 to 1 A**, such as Mean Well HDR-15-24 ([DigiKey India](https://www.digikey.in/en/products/filter/industrial-din-rail-power-supplies/1064), ₹1,110 before tax), with its own small breaker. It feeds only this unit, never the controller's inputs, and its minus is not joined to earth | 1,310 |
 | Eight-core cable, 6 to 6.5 mm thick outside, 0.2 mm² or more per core, and a two-core cable of the same thickness | at most 10 m | 400 (est.) |
 | Horn or beacon at the machine, sign, release button | if the plant has none | the plant's choice |
 
@@ -122,9 +122,9 @@ There is also a [PDF to print](docs/wiring_diagram.pdf). Contact numbers are the
 
 | Terminal | Goes to | Closed or on means |
 |---|---|---|
-| 24 | one side of all coils and contacts below. Both 24 terminals are the same | |
-| P | coil of K1 | the motor is asked to run |
-| S | coil of K2 | please start, for under a second |
+| 24 | **plus:** the A1 side of both coils, and one side of the contacts below. Both 24 terminals are the same. **Take it only from here,** and never from another 24 V in the cabinet | |
+| P | coil of K1, A2 side | the motor is asked to run |
+| S | coil of K2, A2 side. A relay or socket with a diode or light works only this way round | please start, for under a second |
 | R | K3, normally open contact | the plant has chosen the radio link for this motor |
 | M | K4, normally open contact | the contactor or breaker is closed |
 | T | K5, normally open contact | nothing has tripped, no stop button is latched |
@@ -153,6 +153,8 @@ This table counts on a plant program that follows [the rules](plant/README.md#th
 | What happens | What the design does |
 |---|---|
 | The unit loses power, hangs or restarts | K1 lets go and the plant stops the motor. It stays off |
+| The unit's radio part stands still, while the rest works on | No order would get through any more, so K1 lets go within about a minute and the plant stops the motor |
+| The wire at P touches the supply's minus | It is like K1 stuck closed: **a stop by radio does nothing.** At S, it is like a stuck K2. That is why the supply's minus must not be joined to earth, or a chafed wire on the cabinet's metal does the same |
 | The receiver or the radio fails | The request ends after `link_loss_min`, 15 minutes at first, and the plant stops the motor |
 | The plant is not ready | The start is refused and forgotten. Somebody has to ask again |
 | The plant stops being ready during the horn | Nothing starts. The unit reports `not_obeyed` after `proof_s` and waits for a release |
@@ -167,7 +169,7 @@ This table counts on a plant program that follows [the rules](plant/README.md#th
 | The 24 V wire to all of the unit's contacts is loose | The unit ends its request and locks nothing and releases nothing. `tripped` is 1, `remote_allowed` is 0, and `running` is missing, unless the clamp sees current |
 | **Only the wire at R is loose** | The request ends too. But when the plant is ready, the unit takes that for a release, and after a second its own lock is gone. The plant's lock stays |
 | **An output or the program of the controller is faulty** | **The unit can't help.** The plant's emergency stop, protection and isolator have to work without the controller |
-| **The contactor or breaker itself sticks** | **Only the plant's isolator or the breaker upstream stops the motor.** The unit reports `not_obeyed` if the auxiliary contact tells the truth, or if a clamp is fitted. A PLC that has lost its retained memory opens R, and then there is no such report |
+| **The contactor or breaker itself sticks** | **Only the plant's isolator or the breaker upstream stops the motor.** The unit reports `not_obeyed` if the auxiliary contact tells the truth, or if a clamp is fitted. **Lock the isolator until the contactor or breaker has been changed.** A PLC that has lost its retained memory opens R, and then there is no such report |
 | The wire at M breaks, or K4 fails | If the link runs the motor, the unit ends its request. **If the plant runs it, the unit reports it as off.** With a clamp it notices the current |
 | The auxiliary contact itself fails, without a clamp | A start is broken off after the plant's time to start. Until then, and if the contactor then sticks, the motor runs and is reported as off. **So fit the clamp, and give the plant's program the motor's current too, if it has it** |
 | The motor's current is far above the clamp's range, as during a start | `current` shows too little, but `running` still notices it |
@@ -197,8 +199,8 @@ This product needs its circuit board. The permit circuit is too important for a 
 3. Solder two rows of 7 pins for the radio board. Plug it on **face down, with its button at the end marked BUTTON**. The wrong way round puts the supply on the wrong pins. Never plug it straight onto the XIAO here. Fit the antenna.
 4. Check with a meter that BAT+ and GND, 3V3 and GND, 5V and GND, and SUPPLY + and − are not joined.
 5. Give it power from USB first, without the lithium cell and with nothing on the terminals. Load the program. Take USB off.
-6. Check the pack's polarity with a meter, and plug it in.
-7. Cut all soldered pins under the board to 2 mm or less. Lay the board on the case's four posts and hold it with four **M2 × 5 mm** screws. Longer ones can come through the floor.
+6. Cut all soldered pins under the board to 2 mm or less. Lay the board on the case's four posts and hold it with four **M2 × 5 mm** screws. Longer ones can come through the floor.
+7. Check the pack's polarity with a meter, and plug it in.
 
 The computer found no part of the board in the way in the case. The heights of the radio board's socket (8.5 mm) and pins are our estimates, and leave little room under the lid, so measure a kit before you order boards.
 
@@ -207,7 +209,7 @@ It is the same board as in the [starter add-on](https://github.com/boodskap/moto
 ## Loading the firmware
 
 > [!WARNING]
-> Take the wires out of the terminals SUPPLY **and** PANEL before you connect the XIAO to a computer. **Fit the antenna before you power the radio.**
+> Never connect the XIAO to a computer while wires are on the terminals SUPPLY or PANEL. For an update of a unit that is fitted, the plant's electrician isolates and locks off the motor and the supply, and undoes and insulates them. **Fit the antenna before you power the radio.**
 
 1. In the Arduino IDE's Preferences, add this board address: `https://files.seeedstudio.com/arduino/package_seeeduino_boards_index.json`
 2. In Boards Manager, install **Seeed nRF52 Boards**. In Library Manager, install **RadioLib 8.0.0**.
@@ -218,16 +220,18 @@ You don't change `LINK_KEY` for this product. It isn't used.
 
 ## Putting it together
 
-Finish all the soldering before the LiPo cell goes in.
+Finish all the soldering before the LiPo cell goes in, and **never cut or solder on the board while the pack is plugged in.**
 
 1. Glue the spring half of the contacts into the case's tower, with its wires led out through the opening, and crimp the BATTERY plug on.
 2. Keep the four wall screw holes free: two are beside the board, and two are under the pack. Lay the antenna flat along a side wall.
-3. Wire the pack: cell red to B+, black to B−, OUT+ and OUT− to the flat half of the contacts. Keep the cell's bare wires apart all the time, do not solder onto the cell itself, and if its plug has to go, change **one wire at a time**.
+3. Wire the pack: first OUT+ and OUT− to the flat half of the contacts, and the cell last, red to B+ and black to B−. Keep the cell's bare wires apart all the time, do not solder onto the cell itself, and if its plug has to go, change **one wire at a time**.
 4. **Before you glue the pack's contacts, check with a meter that plus meets plus, and that the magnets attract.** Let this half find its place on the other one, and then glue it. Screw on the pack's cover.
 
 ## Testing it on the table
 
-**Do this before the plant's engineer comes.** You need the 24 V supply, two 24 V relays as K1 and K2, and four switches from 24 to R, M, T and V. Feed all four switches by **one** wire from 24, because one test takes it out. No mains. Set `rest_s` to 60, `proof_s` to 10 and `most_starts` to 50 for these tests, and put your own values back afterwards. Wait for the rest before each start.
+**Do this before the plant's engineer comes.** You need the 24 V supply, two 24 V relays as K1 and K2, and four switches from 24 to R, M, T and V. Feed all four switches by **one** wire from 24, because one test takes it out. No mains. Bridge A to B if the clamp is not on them. Set `rest_s` to 60, `proof_s` to 10 and `most_starts` to 50 for these tests, and put your own values back afterwards.
+
+**Press Start only when the rest is over,** a minute after the last stop: before that, every unit refuses. And read the reason on the page: a locked unit says "It was stopped at the motor, or its protection tripped", and nothing else counts as a lock.
 
 **Whenever K1 lets go, open M within 10 seconds,** as a contactor would, unless the table says otherwise.
 
@@ -257,10 +261,10 @@ Finish all the soldering before the LiPo cell goes in.
 2. Choose the place: a dry indoor wall within 10 m of the cabinet, below 40 °C and out of the sun, because of the lithium cell. Not inside a metal cabinet, because no radio gets out. In dust or spray, put it in a bigger plastic box with a gasket.
 3. Isolate the cabinet, lock it and prove it dead.
 4. Screw the case to the wall with **all four** screws, cables downward. Lay both cables in their grooves, and screw a cable bar down on each until it can't be pulled through. The clamp's thin lead comes in through the small hole between them. A cable tie through the tunnel under it holds it.
-5. Fit K1 to K6 and wire them as in the diagram. Keep the unit's 24 V wires apart from the others, in their own sleeve or duct. Check in the relays' data sheets that both sides have protective separation.
+5. Fit K1 to K6 and wire them as in the diagram. Keep the unit's 24 V wires apart from the others, in their own sleeve or duct. Take the plus for them only from the unit's own terminal 24. Check in the relays' data sheets that both sides have protective separation. No relay may carry the unit's 24 V and another voltage on contacts beside each other. Clip the clamp round **one** wire with undamaged insulation, and lead its thin wires away from all other terminals, in a sleeve made for the highest voltage there.
 6. Load and check the [plant's program](plant/README.md).
 7. Put the horn and the sign at the machine.
-8. **With the feeder in its test position or the motor's wires off,** go through the [plant's test table](plant/README.md#trying-it-before-the-motor-moves). Then try it with the motor, with somebody at the machine's own stop button.
+8. **With the feeder in its test position or the motor's wires off,** go through the [plant's test table](plant/README.md#trying-it-before-the-motor-moves). **Isolate, lock and prove dead again before you put the motor's wires back,** and earth where the plant's rules say so. Then try it with the motor, with somebody at the machine's own stop button, and check first which way it turns.
 9. **If a clamp is fitted, compare `current` with the plant's own meter** while the motor runs. A clamp that is not round the right wire shows 0 A, and the unit can't tell.
 
 **Once a year,** and after every change of the program: repeat the plant's test table.
@@ -312,7 +316,7 @@ The highest value is 5000. For a bigger transformer, such as 1200/1 A, lead its 
 
 **`running` = 0 does not mean that the motor is safe to touch.**
 
-With a LoRaWAN gateway the unit can report, but it takes no orders there and ends a request at `link_loss_min`. Use the home receiver. [`lorawan/payload_formatter.js`](lorawan/payload_formatter.js) is for the reports.
+With a LoRaWAN gateway the unit can report, but it takes no orders there. The change to it restarts the unit, so the plant stops a running motor. Use the home receiver. [`lorawan/payload_formatter.js`](lorawan/payload_formatter.js) is for the reports.
 
 ## Its battery
 

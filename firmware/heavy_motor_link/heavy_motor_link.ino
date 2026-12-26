@@ -34,6 +34,11 @@ struct Lock {
 // The converter's 5 V, or a USB cable
 bool mainsOn() { return NRF_POWER->USBREGSTATUS & POWER_USBREGSTATUS_VBUSDETECT_Msk; }
 
+// The radio part of the program tells that it still runs. Without it no order to stop would be heard.
+volatile uint32_t loopAt = 0;
+constexpr int32_t MOST_SILENT_S = 60;
+void radioPartRuns() { loopAt = xTaskGetTickCount(); }
+
 // sensor_node.h asks: a weak battery must not make the unit report seldom or stop listening while the 24 V is there
 bool supplied() { return mainsOn(); }
 
@@ -90,6 +95,8 @@ void motorTask(void*) {
     milliamps = clamp.milliamps() * clampAmps;  // it counts in millivolts
     inputs.currentKnown = clampKnown;
     inputs.currentMa = milliamps;
+    // The other task may have told after `tick` was read, so the difference can be below 0
+    if (static_cast<int32_t>(tick - loopAt) > static_cast<int32_t>(MOST_SILENT_S * configTICK_RATE_HZ)) control.deaf(now);
     control.step(inputs, now);
     beats++;
   }
@@ -184,6 +191,7 @@ void lookAfterMotorTask() {
 }
 
 void measure(sensorlink::Report& report, float) {
+  radioPartRuns();
   takeMotorSettings();
   told = picture();
   toldMains = mainsOn();
@@ -210,6 +218,7 @@ void measure(sensorlink::Report& report, float) {
 }
 
 bool reportNow() {
+  radioPartRuns();
   lookAfterMotorTask();
   return picture() != told || mainsOn() != toldMains;
 }
@@ -234,6 +243,7 @@ void setup() {
   beginNode();
   takeMotorSettings();
   control.begin(0);
+  radioPartRuns();
   xTaskCreate(motorTask, "motor", 512, nullptr, TASK_PRIO_HIGH, nullptr);
 }
 

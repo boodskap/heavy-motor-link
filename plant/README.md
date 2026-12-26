@@ -79,7 +79,11 @@ A release works only when the button was open for a second before, the motor sta
 
 ## Trying it before the motor moves
 
-Withdraw the breaker or feeder to its **test position**, or take the motor's wires off. Then go through every rule above with the real relays, and through each row of this table.
+Withdraw the breaker or feeder to its **test position**, or isolate, lock and prove dead, and take the motor's wires off. Then go through every rule above with the real relays, and through each row of this table.
+
+**Never bridge a contact or undo a wire under voltage:** inputs of 110 or 220 V DC can kill. For each row that needs it, fit a switch or a disconnect terminal beforehand, with the cabinet isolated, locked and proved dead. Isolate it again to take them out. Bridge a contact only with its own two terminals, and never from one of the unit's 24 V terminals to the plant's side.
+
+Ask for a start only when the unit's rest is over, and read the reason on the page if it refuses, or the row proves nothing.
 
 For these tests, set the unit's `rest_s` to 60 and `most_starts` to 50, and **put the plant's values back afterwards**. After every row in which something was bridged, broken, stopped or tripped, put it back and press release. Between two starts, stop it and wait a minute.
 
@@ -104,6 +108,8 @@ For these tests, set the unit's `rest_s` to 60 and `most_starts` to 50, and **pu
 | Ask for a stop with the closed signal at `Running` and K4 held by hand | show fault 5, and the unit reports `not_obeyed` |
 | While it is closed, switch the receiver off | open it after `link_loss_min` |
 | Choose the link while the motor is run by the plant | keep it running, and not close K3 |
+
+**If the motor's wires were off,** isolate, lock and prove dead before they go back, and check which way the motor turns.
 
 ## Testing the example on a computer
 
